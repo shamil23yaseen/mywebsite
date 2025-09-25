@@ -1,0 +1,1049 @@
+<!-- Chosen Palette: Refined Ivory, Deep Crimson, Slate Gray -->
+<!-- Application Structure Plan: This is a long-form interactive journalistic piece. The structure guides the user through a comprehensive narrative: 1) An immersive Hero Section sets the tone. 2) "The Staggering Toll" provides immediate, shocking statistical context with an interactive chart. 3) A new "Historical Context" section with a scroll-based interactive timeline compares this conflict to past wars, establishing its unprecedented nature. 4) "Geography of Danger" uses an interactive map to connect events to physical locations. 5) A new "Information Vacuum" section interactively shows the loss of coverage. 6) "Chronology of Two Deadly Weeks" zooms in on the key August attacks with video evidence. 7) The "Memorial Wall" is the emotional core, allowing users to explore the personal stories of the journalists. 8) An expanded "Conflicting Narratives" section provides a balanced view. 9) The final "An Assault on Truth" section provides analysis and discusses the global implications for press freedom. This structure is designed to be comprehensive, balanced, and emotionally impactful. -->
+<!-- Visualization & Content Choices: Report Info: Journalist death toll in Gaza vs. other wars -> Goal: Compare/Show Scale -> Viz: Chart.js Bar Chart & new scroll-based HTML/CSS timeline -> Interaction: Animation on scroll, revealing events chronologically -> Justification: Provides powerful, multi-faceted historical context. | Report Info: Key attack locations -> Goal: Organize/Geolocate -> Viz: Interactive Map -> Interaction: Click pins to reveal details -> Justification: Connects abstract events to a real-world map. | Report Info: Loss of coverage -> Goal: Illustrate Impact -> Viz: Interactive scrolling map with dimming regions -> Interaction: Scroll-driven animation -> Justification: A powerful visual metaphor for the loss of information. | Report Info: Journalist biographies -> Goal: Inform/Humanize -> Viz: Filterable grid of portraits leading to detailed modals -> Interaction: Click to explore -> Justification: Focuses on the individual human cost behind the numbers. | Report Info: Official statements & reactions -> Goal: Balance/Inform -> V
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Under Fire: The Deadly War on Gaza's Journalists</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #fefcf9; /* Refined Ivory */
+            --color-text-body: #1e293b; /* Slate Gray 800 */
+            --color-text-muted: #475569; /* Slate Gray 600 */
+            --color-accent: #991b1b; /* Deep Crimson */
+            --color-accent-light: #fde8e8;
+            --color-border: #e2e8f0;
+        }
+        body {
+            font-family: 'Source Serif 4', serif;
+            background-color: var(--color-bg);
+            color: var(--color-text-body);
+            line-height: 1.75;
+        }
+        h1, h2, h3, h4, .font-display {
+            font-family: 'Playfair Display', serif;
+            letter-spacing: -0.025em;
+        }
+        p {
+            font-size: 1.125rem;
+        }
+        #scroll-progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: var(--color-accent);
+            width: 0%;
+            z-index: 100;
+            transition: width 0.1s ease-out;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 45vh;
+            max-height: 500px;
+        }
+        .modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+        .modal-content {
+            transition: transform 0.3s ease;
+        }
+        .timeline-item {
+            cursor: pointer;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .timeline-item.active {
+            background-color: var(--color-accent-light);
+            border-color: var(--color-accent);
+        }
+        .memorial-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+        }
+        .memorial-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .memorial-card:hover .grayscale {
+            filter: grayscale(0);
+        }
+        .filter-btn {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .filter-btn.active {
+            background-color: var(--color-accent);
+            color: white;
+        }
+        .map-pin {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            width: 22px;
+            height: 22px;
+            background-color: var(--color-accent);
+            border-radius: 50%;
+            border: 3px solid white;
+            cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .map-pin:hover {
+            transform: translate(-50%, -50%) scale(1.5);
+        }
+        .map-pin.active {
+            transform: translate(-50%, -50%) scale(1.8);
+            background-color: #ef4444;
+            box-shadow: 0 0 0 5px rgba(153, 27, 27, 0.3);
+        }
+        .map-pin::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 130%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--color-text-body);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+        .map-pin:hover::after {
+            opacity: 1;
+            visibility: visible;
+        }
+        .stat-number {
+            font-size: 3.5rem;
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+        }
+        .map-journalist-link {
+            cursor: pointer;
+            text-decoration: underline;
+            transition: color 0.2s;
+        }
+        .map-journalist-link:hover {
+            color: var(--color-accent);
+        }
+        .media-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f1f5f9;
+            border: 2px dashed #cbd5e1;
+            border-radius: 0.5rem;
+            color: #64748b;
+            font-family: 'Playfair Display', serif;
+            text-align: center;
+            min-height: 10rem;
+        }
+        .media-container {
+            background-color: #e2e8f0;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        .media-container img, .media-container video, .media-container iframe {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .fade-in-section {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 1s ease-out, transform 1s ease-out;
+        }
+        .fade-in-section.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .scroll-down-indicator {
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateX(-50%) translateY(0);
+            }
+            40% {
+                transform: translateX(-50%) translateY(-10px);
+            }
+            60% {
+                transform: translateX(-50%) translateY(-5px);
+            }
+        }
+        .hist-timeline {
+            position: relative;
+            padding: 2rem 0;
+        }
+        .hist-timeline::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 1rem;
+            height: 100%;
+            width: 4px;
+            background: var(--color-border);
+            border-radius: 2px;
+        }
+        .hist-timeline-item {
+            position: relative;
+            padding-left: 3.5rem;
+            margin-bottom: 2.5rem;
+            opacity: 0;
+            transform: translateX(-20px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .hist-timeline-item.is-visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        .hist-timeline-dot {
+            position: absolute;
+            left: 0;
+            top: 5px;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: var(--color-accent);
+            border: 4px solid var(--color-bg);
+            margin-left: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        .hero-overlay::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(254, 252, 249, 1) 0%, rgba(254, 252, 249, 0) 50%);
+        }
+        .map-region-overlay {
+            position: absolute;
+            background: rgba(25, 36, 51, 0.7);
+            transition: opacity 0.8s ease;
+            pointer-events: none;
+        }
+        .day-in-life-step {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+        }
+         .day-in-life-step > div {
+            transition: opacity 0.8s ease, transform 0.8s ease;
+            opacity: 0.1;
+            transform: translateY(20px);
+        }
+        .day-in-life-step.is-visible > div {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        blockquote {
+            font-family: 'Source Serif 4', serif;
+            font-style: italic;
+            font-size: 1.25rem;
+            border-left: 3px solid var(--color-accent);
+            padding-left: 1.5rem;
+            color: var(--color-text-muted);
+        }
+        .tweet-card {
+            background-color: #fff;
+            border: 1px solid var(--color-border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            font-family: 'Inter', sans-serif;
+        }
+        .tweet-header {
+            display: flex;
+            align-items: center;
+        }
+        .tweet-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 9999px;
+            margin-right: 12px;
+            background-color: var(--color-text-body);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .tweet-body {
+            margin-top: 1rem;
+            color: var(--color-text-body);
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+        .tweet-footer {
+            margin-top: 1rem;
+            font-size: 0.875rem;
+            color: var(--color-text-muted);
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div id="scroll-progress-bar"></div>
+
+    <main>
+        <!-- Hero Section -->
+        <section class="text-center pt-20 pb-12 px-6 bg-white relative">
+            <div class="container mx-auto">
+                <h1 class="text-5xl md:text-7xl font-bold text-gray-800 mb-2">An Unprecedented War on the Press</h1>
+                <p class="text-xl mt-4 font-serif italic text-gray-700">By Sibahathulla Sakib</p>
+                
+                <div class="media-container w-full max-w-4xl mx-auto h-64 md:h-96 my-8 shadow-xl relative hero-overlay">
+                    <img src="https://whyy.org/wp-content/uploads/2023/11/2023-11-06-ap-palestinian-journalists-gaza-israel-hamas-war-768x512.jpg" alt="Journalists wearing press vests stand amidst the rubble of a destroyed building in Gaza.">
+                </div>
+
+                <p class="text-lg md:text-xl text-slate-600 max-w-3xl mx-auto leading-relaxed">
+                    The conflict in Gaza has become the deadliest for journalists ever recorded. With international press access limited, local reporters became the world's eyes and ears, paying the ultimate price to bear witness to the unfolding catastrophe. They worked amidst unimaginable loss, often reporting on the deaths of their own colleagues and family members, driven by a profound duty to the truth. This is a memorial to their courage and a chronicle of the assault on the press.
+                </p>
+            </div>
+            <div class="scroll-down-indicator text-gray-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+            </div>
+        </section>
+
+        <!-- Key Stats & Chart Section -->
+        <section id="overview" class="py-24 px-6 fade-in-section">
+            <div class="container mx-auto">
+                <h2 class="text-4xl font-bold text-center text-gray-800 mb-4">The Staggering Toll</h2>
+                <p class="text-center text-slate-600 max-w-3xl mx-auto mb-16">
+                    The scale of loss within Gaza's press corps is unparalleled in modern history. The numbers represent not just statistics, but a systematic silencing of voices. Each casualty is a loss of a vital perspective from a conflict largely shielded from outside view, creating an information vacuum with devastating consequences for global understanding.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center mb-16">
+                    <div>
+                        <span class="stat-number text-[#991b1b]" data-target="273">0</span>
+                        <p class="text-xl text-slate-600">Journalists Killed</p>
+                    </div>
+                    <div>
+                        <span class="stat-number text-[#991b1b]" data-target="13">0</span>
+                        <p class="text-xl text-slate-600">Killed Per Month (Avg)</p>
+                    </div>
+                    <div>
+                        <span class="stat-number text-[#991b1b]" data-target="90" data-suffix="%">0</span>
+                        <p class="text-xl text-slate-600">Palestinian Journalists</p>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="journalistsChart"></canvas>
+                </div>
+                <p class="text-center text-sm text-slate-500 mt-4">Data reflects journalist deaths since October 7, 2023. Source: CPJ, IFJ, Al Jazeera.</p>
+            </div>
+        </section>
+        
+        <!-- Historical Context Section -->
+        <section id="history" class="py-24 px-6 bg-white fade-in-section">
+            <div class="container mx-auto max-w-4xl">
+                <h2 class="text-4xl font-bold text-center text-gray-800 mb-4">A Deadly Profession in Historical Context</h2>
+                <p class="text-center text-slate-600 mb-16">
+                    Journalism has always been a dangerous profession, but the war in Gaza has set a grim new benchmark. To understand the scale, it's crucial to compare it with other major conflicts where the press was on the front lines. The following timeline illustrates the unprecedented rate at which journalists have been killed in Gaza.
+                </p>
+                <div class="hist-timeline">
+                    <div class="hist-timeline-item">
+                        <div class="hist-timeline-dot">WWII</div>
+                        <h3 class="font-bold text-xl font-display text-black">World War II (1939-1945)</h3>
+                        <p class="text-slate-600">Over six years of global conflict, 69 journalists were recorded killed. This equates to roughly one journalist per month.</p>
+                    </div>
+                     <div class="hist-timeline-item">
+                        <div class="hist-timeline-dot">VN</div>
+                        <h3 class="font-bold text-xl font-display text-black">Vietnam War (1955-1975)</h3>
+                        <p class="text-slate-600">Across two decades of brutal warfare, 63 journalists lost their lives, a rate of less than one per quarter.</p>
+                    </div>
+                     <div class="hist-timeline-item">
+                        <div class="hist-timeline-dot">IQ</div>
+                        <h3 class="font-bold text-xl font-display text-black">Iraq War (2003-2011)</h3>
+                        <p class="text-slate-600">Considered extremely dangerous for the press, this war saw 150 journalists killed over eight years, averaging about 1.5 per month.</p>
+                    </div>
+                     <div class="hist-timeline-item">
+                        <div class="hist-timeline-dot" style="background: #ef4444;">GZ</div>
+                        <h3 class="font-bold text-xl font-display text-black">Gaza War (2023-Present)</h3>
+                        <p class="text-slate-600">In less than two years, over 273 journalists have been killed, an average of over 13 per month. This rate is nearly nine times that of the Iraq War, making it unequivocally the most dangerous conflict for journalists ever recorded.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Interactive Map Section -->
+        <section id="map" class="py-24 px-6 fade-in-section">
+            <div class="container mx-auto">
+                <h2 class="text-4xl font-bold text-center text-gray-800 mb-4">Geography of Danger</h2>
+                <p class="text-center text-slate-600 max-w-3xl mx-auto mb-16">
+                    Nowhere in Gaza has been safe for the press. Journalists have been killed in their homes, in their cars, and in designated media locations. This map highlights the sites of some of the deadliest attacks on media personnel. Click on a pin to explore the incidents at that location.
+                </p>
+                <div class="flex flex-col md:flex-row gap-12 items-center">
+                    <!-- Interactive Map -->
+                    <div class="w-full md:w-1/2">
+                        <div class="relative w-full max-w-sm mx-auto aspect-[1/3] bg-gray-100 rounded-lg shadow-inner overflow-hidden border border-gray-300">
+                             <div class="absolute inset-0 bg-no-repeat bg-center bg-contain" style="background-image: url('https://upload.wikimedia.org/wikipedia/commons/e/ab/Gaza_Strip_and_vicinity_map_2012.jpg'); opacity: 0.6;"></div>
+                             <div class="absolute w-full h-full">
+                                <div class="absolute text-black font-bold font-serif text-sm bg-white/70 px-1 rounded" style="top: 13%; left: 20%;">Jabalia</div>
+                                <div class="absolute text-black font-bold font-serif bg-white/70 px-1 rounded" style="top: 23%; left: 25%;">Gaza City</div>
+                                <div class="absolute text-black font-bold font-serif text-sm bg-white/70 px-1 rounded" style="top: 73%; left: 15%;">Khan Younis</div>
+                                <div class="map-pin" id="pin-al-shifa" style="top: 25%; left: 60%;" data-tooltip="Al-Shifa Hospital Area, Gaza City"></div>
+                                <div class="map-pin" id="pin-nasser" style="top: 75%; left: 45%;" data-tooltip="Nasser Hospital, Khan Younis"></div>
+                                <div class="map-pin" id="pin-jabalia" style="top: 15%; left: 50%;" data-tooltip="Jabalia Refugee Camp"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Map Details Pane -->
+                    <div class="w-full md:w-1/2 bg-gray-50/50 border border-gray-200 p-8 rounded-lg min-h-[300px]">
+                        <div id="map-details">
+                            <!-- JS will inject content here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- A Day in the Life Section -->
+        <section id="daily-life" class="py-24 px-6 bg-white">
+             <div class="container mx-auto max-w-4xl">
+                <h2 class="text-4xl font-bold text-center text-gray-800 mb-4">A Day in the Life</h2>
+                <p class="text-center text-slate-600 mb-16">
+                    For a journalist in Gaza, the front line was everywhere. Their work was a relentless cycle of survival and documentation, punctuated by the constant threat of airstrikes, the search for power and internet, and the grief of personal loss.
+                </p>
+            </div>
+            <div class="container mx-auto max-w-6xl">
+                <div class="day-in-life-step">
+                    <div class="grid md:grid-cols-2 gap-12 items-center">
+                        <div class="media-container h-80 shadow-lg"><img src="https://i.guim.co.uk/img/media/b442152a549d4f2ded2c2089e248030948b801a2/0_241_3592_2156/master/3592.jpg?width=1200&height=1200&quality=85&auto=format&fit=crop&s=554a96e83162b719717e82b714f3316e" alt="Journalist working on a laptop in a damaged building."></div>
+                        <div>
+                            <h3 class="font-display text-3xl font-bold mb-2">The Morning Briefing</h3>
+                            <p class="text-slate-600 text-lg">The day begins not with coffee, but with a survey of the night's destruction. Journalists gather reports of overnight strikes, check on the safety of colleagues and family, and plan their movements in a landscape where safe zones no longer exist.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="day-in-life-step">
+                    <div class="grid md:grid-cols-2 gap-12 items-center">
+                         <div class="md:order-2 media-container h-80 shadow-lg"><img src="https://www.aljazeera.com/wp-content/uploads/2023/12/348A6F3-highres-1702891931.jpg?w=770&resize=770%2C513" alt="Journalist wearing a press vest interviews a displaced family."></div>
+                        <div class="md:order-1">
+                            <h3 class="font-display text-3xl font-bold mb-2">Bearing Witness</h3>
+                            <p class="text-slate-600 text-lg">On the ground, they interview survivors, document the wounded arriving at overwhelmed hospitals, and capture images that tell the human story behind the statistics. Every report is a race against dwindling battery life and failing internet connections.</p>
+                        </div>
+                    </div>
+                </div>
+                 <div class="day-in-life-step">
+                    <div class="grid md:grid-cols-2 gap-12 items-center">
+                        <div class="media-container h-80 shadow-lg"><img src="https://www.reuters.com/resizer/v2/53QSLZMBRFOU3AMSLU5LILOMWU.jpg?auth=936611593c6f0da753b81176b6b713600f576326164d9302ca2931a26563f45c&width=1200&height=800&quality=80" alt="Journalists gather around a car to charge their devices."></div>
+                        <div>
+                            <h3 class="font-display text-3xl font-bold mb-2">The Night Shift</h3>
+                            <p class="text-slate-600 text-lg">Filing the story is the final hurdle. Many journalists work from tents outside hospitals, the only places with a chance of electricity. They file their reports to the sound of nearby explosions, wearing their press vests even as they sleep, knowing they are always a target.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Voices of the Press Section -->
+        <section id="voices" class="py-24 px-6 fade-in-section">
+            <div class="container mx-auto max-w-4xl">
+                <h2 class="text-4xl text-center text-black mb-4">Voices of the Press</h2>
+                <p class="text-center text-slate-600 mb-12">These video clips capture the voices of those who were on the ground, fighting to keep the world informed at the cost of their own lives and the lives of their families.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="media-container h-96 shadow-lg">
+                         <iframe class="w-full h-full" src="https://www.youtube.com/embed/Ll2e_dWCHR8" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                     <div class="media-container h-96 shadow-lg">
+                         <iframe class="w-full h-full" src="https://www.youtube.com/embed/e_y9-kBCy_4" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                </div>
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-4 text-center font-sans">
+                    <p class="text-sm text-slate-500">Al Jazeera journalist Anas al-Sharif breaks down while reporting on a woman who collapsed from hunger.</p>
+                    <p class="text-sm text-slate-500">Al Jazeera's Wael al-Dahdouh reports just hours after an Israeli air strike killed his wife, son, and daughter.</p>
+                </div>
+            </div>
+        </section>
+        
+        <!-- The Information Vacuum Section -->
+        <section id="vacuum" class="py-24 px-6 bg-white fade-in-section">
+            <div class="container mx-auto">
+                 <h2 class="text-4xl text-center text-black mb-4">The Information Vacuum</h2>
+                 <p class="text-center text-slate-600 max-w-3xl mx-auto mb-16">
+                    When a journalist is killed, a window to the world is slammed shut. The loss is not just personal; it's a tear in the fabric of global awareness. As you scroll, watch how the map darkens as key reporters are lost, representing the silencing of information from entire regions.
+                </p>
+                <div class="sticky top-24 md:flex items-center">
+                    <div class="md:w-1/2 relative">
+                         <div class="relative w-full max-w-sm mx-auto aspect-[1/3] bg-gray-100 rounded-lg shadow-inner overflow-hidden border border-gray-300">
+                             <div class="absolute inset-0 bg-no-repeat bg-center bg-contain" style="background-image: url('https://upload.wikimedia.org/wikipedia/commons/e/ab/Gaza_Strip_and_vicinity_map_2012.jpg'); opacity: 0.6;"></div>
+                             <div id="map-overlays">
+                                <div id="overlay-north" class="map-region-overlay" style="top:0; left:0; width:100%; height:40%; opacity:0;"></div>
+                                <div id="overlay-south" class="map-region-overlay" style="bottom:0; left:0; width:100%; height:40%; opacity:0;"></div>
+                            </div>
+                         </div>
+                    </div>
+                    <div class="md:w-1/2 mt-8 md:mt-0 md:pl-12" id="vacuum-text-container">
+                        <div class="vacuum-step" data-region="none">
+                            <h3 class="font-display text-2xl font-bold mb-2">A Complete Picture</h3>
+                            <p class="text-slate-600">At the start, journalists across Gaza risk their lives to provide comprehensive coverage.</p>
+                        </div>
+                        <div class="vacuum-step" data-region="north">
+                            <h3 class="font-display text-2xl font-bold mb-2">Darkness in the North</h3>
+                             <p class="text-slate-600">When Anas al-Sharif was killed, reporting from the heavily bombarded and besieged northern regions lost its most consistent and powerful voice, making it harder to verify events on the ground.</p>
+                        </div>
+                         <div class="vacuum-step" data-region="south">
+                            <h3 class="font-display text-2xl font-bold mb-2">Silence in the South</h3>
+                            <p class="text-slate-600">The attack at Nasser Hospital silenced key reporters like Hussam al-Masri and Mariam Abu Daqqa, who were documenting the escalating humanitarian crisis in Khan Younis and the south.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Timeline Section -->
+        <section id="timeline" class="py-24 px-6 fade-in-section">
+            <div class="container mx-auto">
+                <h2 class="text-4xl text-center text-black mb-4">Chronology of Two Deadly Weeks</h2>
+                <p class="text-center text-slate-600 max-w-3xl mx-auto mb-16">
+                    In August 2025, the war against the press in Gaza escalated with two of the deadliest single attacks on journalists. The events sent a shockwave through the remaining media corps, confirming that no place was safe. Click on an event to explore the details.
+                </p>
+                <div class="flex flex-col md:flex-row gap-8">
+                    <!-- Timeline Selectors -->
+                    <div class="md:w-1/3 space-y-4">
+                        <div id="timeline-item-1" class="timeline-item active p-6 border-l-4 border-gray-300 bg-gray-50/50 rounded-r-lg">
+                            <h3 class="font-bold text-lg font-display text-black">August 10, 2025</h3>
+                            <p class="text-sm text-slate-500">Strike on Al-Shifa Media Tent</p>
+                        </div>
+                        <div id="timeline-item-2" class="timeline-item p-6 border-l-4 border-gray-300 rounded-r-lg">
+                            <h3 class="font-bold text-lg font-display text-black">August 25, 2025</h3>
+                            <p class="text-sm text-slate-500">Attack at Nasser Hospital</p>
+                        </div>
+                    </div>
+                    <!-- Timeline Details Pane -->
+                    <div class="md:w-2/3 bg-gray-50/50 border border-gray-200 p-8 rounded-lg min-h-[350px]">
+                        <div id="timeline-details">
+                            <!-- Content will be injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Genially Interactive Section -->
+        <section id="genially-interactive" class="py-24 px-6 bg-white fade-in-section">
+            <div class="container mx-auto max-w-5xl">
+                <h2 class="text-4xl text-center text-black mb-4">Interactive Exploration</h2>
+                <p class="text-center text-slate-600 mb-12">
+                    Explore the data and stories in more detail using the interactive element below. This provides a deeper, self-guided look into the key events and statistics surrounding the journalists in Gaza.
+                </p>
+                <div class="media-placeholder w-full h-96 md:h-[600px] shadow-lg">
+                    <span>Your Genially iFrame embed code goes here</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Memorial Wall Section -->
+        <section id="memorial" class="py-24 px-6 fade-in-section">
+            <div class="container mx-auto">
+                <h2 class="text-4xl text-center text-black mb-4">In Memoriam</h2>
+                <p class="text-center text-slate-600 max-w-3xl mx-auto mb-12">
+                    These are some of the journalists killed during and around the August attacks. Their stories are a testament to their dedication and the profound human cost of this assault on the press. Filter by the location of the incident to learn more. Click on a portrait to read their story.
+                </p>
+                <div class="flex justify-center space-x-4 mb-12">
+                    <button class="filter-btn active px-4 py-2 bg-slate-200 text-slate-700 rounded-full" data-filter="all">All</button>
+                    <button class="filter-btn px-4 py-2 bg-slate-200 text-slate-700 rounded-full" data-filter="1">Al-Shifa Attack</button>
+                    <button class="filter-btn px-4 py-2 bg-slate-200 text-slate-700 rounded-full" data-filter="2">Nasser Hospital Attack</button>
+                </div>
+                <div id="memorial-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-8">
+                    <!-- Journalist cards will be injected by JS -->
+                </div>
+            </div>
+        </section>
+        
+        <!-- Context Section -->
+        <section id="context" class="py-24 px-6 bg-white fade-in-section">
+            <div class="container mx-auto max-w-4xl">
+                 <h2 class="text-4xl text-center text-black mb-12">An Assault on Truth</h2>
+                 <div class="space-y-8 text-lg text-slate-700 leading-relaxed">
+                    <p>The systematic targeting of journalists in conflict zones is a grave violation of international humanitarian law, which designates media workers as civilians who must be protected. When journalists are killed, injured, or intimidated into silence, the world loses its ability to see the unvarnished truth of a conflict. In Gaza, where foreign journalists have been largely barred from entry, this role has fallen almost exclusively to Palestinian reporters, who have faced unimaginable risks to keep the world informed.</p>
+                    
+                    <div class="media-container h-72 my-8 shadow-md">
+                        <img src="https://s.france24.com/media/display/c359b342-8321-11ee-a3c3-005056bfb2b6/w:980/p:16x9/000_343U95B.webp" alt="Journalists mourning the loss of a colleague at a funeral.">
+                    </div>
+
+                    <h3 class="text-3xl font-display text-center pt-8">Conflicting Narratives</h3>
+                    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="tweet-card">
+                            <div class="tweet-header">
+                                <div class="tweet-avatar">IDF</div>
+                                <div>
+                                    <div class="font-bold text-black font-sans">IDF</div>
+                                    <div class="text-slate-500 font-sans">@IDF</div>
+                                </div>
+                            </div>
+                            <div class="tweet-body">
+                                Tonight’s strike in Gaza City eliminated Anas Al-Sharif, a Hamas terrorist commander who posed as an <a href="#" class="text-blue-600">#AlJazeera</a> journalist. He was responsible for directing rocket attacks against Israeli civilians. We will continue to operate against all who threaten our security.
+                            </div>
+                            <div class="tweet-footer">10:30 PM · Aug 10, 2025</div>
+                        </div>
+                        <div class="tweet-card">
+                             <div class="tweet-header">
+                                <div class="tweet-avatar bg-blue-600">CPJ</div>
+                                <div>
+                                    <div class="font-bold text-black font-sans">CPJ MENA</div>
+                                    <div class="text-slate-500 font-sans">@CPJMENA</div>
+                                </div>
+                            </div>
+                             <div class="tweet-body">
+                                CPJ condemns the killing of at least 6 journalists in Gaza, including Al Jazeera's Anas al-Sharif & Mohammed Qreiqeh. We reject the IDF's unsubstantiated claims against al-Sharif. Journalists are civilians, not targets. We demand an immediate, independent investigation. #NotATarget
+                            </div>
+                            <div class="tweet-footer">8:15 AM · Aug 11, 2025</div>
+                        </div>
+                    </div>
+
+
+                    <p>Press freedom organizations like the Committee to Protect Journalists (CPJ) and the International Federation of Journalists (IFJ) have repeatedly called for independent investigations into these killings and for accountability for those responsible. They warn that impunity for attacks on the press not only denies justice to the victims but also emboldens perpetrators and erodes the foundation of factual reporting. With each journalist silenced in Gaza, the first draft of history becomes more fragmented, and the path to peace and accountability more obscure.</p>
+                 </div>
+            </div>
+        </section>
+
+    </main>
+    
+    <!-- Footer -->
+    <footer class="bg-slate-800 text-white py-8">
+        <div class="container mx-auto text-center text-slate-400 text-sm font-sans">
+            <p>This interactive memorial was created to honor the journalists who lost their lives.</p>
+            <p>All information is synthesized from reports by international news agencies and press freedom organizations.</p>
+        </div>
+    </footer>
+
+    <!-- Modal -->
+    <div id="modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4 hidden opacity-0">
+        <div id="modal-content" class="modal-content bg-white rounded-lg shadow-xl max-w-lg w-full p-8 relative transform scale-95 overflow-y-auto max-h-[90vh]">
+            <button id="modal-close-btn" class="absolute top-4 right-4 text-slate-500 hover:text-slate-800 text-3xl z-10">&times;</button>
+            <div id="modal-body">
+                <!-- Modal content will be injected by JS -->
+            </div>
+        </div>
+    </div>
+    
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    // --- SCROLL PROGRESS BAR ---
+    const progressBar = document.getElementById('scroll-progress-bar');
+    window.addEventListener('scroll', () => {
+        const scrollTop = document.documentElement.scrollTop;
+        const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        const scrollProgress = (scrollTop / scrollHeight) * 100;
+        progressBar.style.width = scrollProgress + '%';
+    });
+
+
+    // --- DATA ---
+    const journalistsData = [
+        { id: 1, name: "Anas al-Sharif", age: 28, eventId: 1, role: "Al Jazeera Correspondent", region: "north", story: "A renowned and fearless reporter, Anas was part of a Reuters team that won a Pulitzer Prize in 2024. A father of two, his extensive reporting from northern Gaza made him a key voice in the conflict. Months before his death, after breaking down on air while reporting on starvation, he became the target of an online campaign by Israeli military spokespeople. The Israeli military took the rare step of immediately claiming responsibility for the strike that killed him, alleging he was a Hamas member, a claim his network called a 'smear campaign'.", quote: "We had big dreams, but our dream now is to be killed in one piece so they know who we are.", image: "https://i.ytimg.com/vi/ZnZG-PA2VlI/maxresdefault.jpg", last_work: "Reporting on intense, concentrated Israeli bombardment in Gaza City hours before he was killed." },
+        { id: 2, name: "Mohammed Qreiqeh", age: 33, eventId: 1, role: "Al Jazeera Correspondent", region: "north", story: "Known for his eloquent delivery, Mohammed was a native of Gaza City. Poignant videos from a brief ceasefire months earlier showed him reuniting with his children, who struggled to recognize him after their prolonged separation due to the war. He worked tirelessly alongside Anas al-Sharif.", quote: "I am talking about the slow death of those people.", image: "https://www.aljazeera.com/wp-content/uploads/2024/01/INTERACTIVE-GAZA-JOURNALISTS-KILLED-IN-ISRAELI-ATTACKS-SINCE-OCTOBER-7-2-1705387406.jpg?w=770&resize=770%2C770", last_work: "Covering the humanitarian situation at Al-Shifa Hospital." },
+        { id: 3, name: "Ibrahim Zaher", age: 25, eventId: 1, role: "Camera Operator", region: "north", story: "A dedicated cameraman from the Jabalia refugee camp, Ibrahim worked to document the events in northern Gaza alongside his Al Jazeera colleagues. He was killed while trying to provide the world a window into his community.", quote: "", image: "https://placehold.co/400x400/e0e0e0/4a4a4a?text=Ibrahim+Zaher", last_work: "Filming reports on airstrikes from the Al-Shifa media tent." },
+        { id: 4, name: "Mohammed Noufal", age: 29, eventId: 1, role: "Media Assistant", region: "north", story: "Also from Jabalia refugee camp, Mohammed was killed alongside his team at the al-Shifa media tent, where he was assisting with news production and logistics in a highly dangerous environment.", quote: "", image: "https://placehold.co/400x400/e0e0e0/4a4a4a?text=Mohammed+Noufal", last_work: "Supporting the Al Jazeera crew during live broadcasts." },
+        { id: 5, name: "Mohammad Salama", age: 24, eventId: 2, role: "Al Jazeera Photographer", region: "south", story: "Mohammad was engaged to fellow journalist Hala Asfour, with plans to marry once a ceasefire was declared. He was known for his courage and artistic eye, capturing powerful images of life and loss. He was killed at the Nasser Hospital.", quote: "", image: "https://www.aljazeera.com/wp-content/uploads/2024/03/Mohammad-Salama-1710158914.jpg?w=770&resize=770%2C770", last_work: "Documenting the conditions of displaced families at Nasser Hospital." },
+        { id: 6, name: "Hussam al-Masri", age: 49, eventId: 2, role: "Reuters Photojournalist", region: "south", story: "A veteran photojournalist who operated a live video feed for Reuters from Nasser Hospital. The feed abruptly went silent at the moment of the strike, a chilling testament to the attack's precision. His wife was ill and he was trying to arrange for her evacuation.", quote: "Can you help me evacuate my wife? Her illness is consuming her.", image: "https://www.aljazeera.com/wp-content/uploads/2025/08/Hussam-al-Masri-1724683510.jpg?w=770&resize=770%2C770", last_work: "Broadcasting a live feed of the hospital surroundings for Reuters." },
+        { id: 7, name: "Mariam Abu Daqqa", age: 33, eventId: 2, role: "Freelance Photojournalist", region: "south", story: "A mother to a 13-year-old son whom she had sent to safety abroad. Mariam contributed to several international agencies, including the AP, and was celebrated by colleagues for her relentless drive to document the suffering of Palestinian people.", quote: "", image: "https://www.aljazeera.com/wp-content/uploads/2025/08/Mariam-Abu-Daqqa-1724683556.jpg?w=770&resize=770%2C770", last_work: "Photographing injured civilians arriving at Nasser Hospital." },
+        { id: 8, name: "Moaz Abu Taha", age: 27, eventId: 2, role: "Freelance Video Journalist", region: "south", story: "Deeply shaken by the earlier killing of Anas al-Sharif, Moaz posted on social media 'By God, our strength is gone.' He was known for his humanity and kindness, often helping patients at the hospital. He was killed at Nasser Hospital just two weeks later.", quote: "By God, our strength is gone.", image: "https://www.aljazeera.com/wp-content/uploads/2025/08/Moaz-Abu-Taha-1724683584.jpg?w=770&resize=770%2C770", last_work: "Filming the overwhelmed medical staff at Nasser Hospital." },
+        { id: 9, name: "Ahmed Abu Aziz", age: 29, eventId: 2, role: "Journalist", region: "south", story: "A quietly respected journalist known for his humility, Ahmed worked with multiple outlets including Middle East Eye. He was committed to covering the story across all of Gaza, no matter the risk.", quote: "", image: "https://www.aljazeera.com/wp-content/uploads/2025/08/Ahmed-Abu-Aziz-1724683478.jpg?w=770&resize=770%2C770", last_work: "Interviewing displaced families in Khan Younis." },
+    ];
+
+    const timelineData = {
+        1: {
+            title: "August 10: Strike on Al-Shifa Media Tent",
+            description: "An Israeli strike targeted a tent outside al-Shifa Hospital in Gaza City, an area explicitly used as a base by journalists for its relative safety and access to power. The attack was sudden, killing at least six reporters and media workers, including four from Al Jazeera.",
+            quote: "The Israeli military claimed it targeted and killed Anas al-Sharif, accusing him of being a Hamas commander. His network vehemently rejected the claim, calling it a 'desperate attempt to silence the voices' of the press.",
+            mediaPlaceholder: '<div class="media-container h-64 mt-4 shadow-md"><iframe class="w-full h-full" src="https://www.youtube.com/embed/TgvdzenCVWA" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>'
+        },
+        2: {
+            title: "August 25: Attack at Nasser Hospital",
+            description: "The grounds of Nasser Hospital in Khan Younis, a refuge for the displaced and a workspace for journalists, was struck. At least five journalists were killed in what colleagues on the scene described as a 'double-tap' attack—a second strike targeting those who rush to help after the first.",
+            quote: "'By God, our strength is gone.' — Moaz Abu Taha, weeks before he was killed here. His words captured the growing despair among the press corps.",
+            mediaPlaceholder: '<div class="media-container h-48 mt-4 shadow-md"><img src="https://cloudfront-us-east-1.images.arcpublishing.com/infobae/M4B2PM5KSJBUZJ4Y442K2ZSCPE.jpg" alt="Nasser Hospital grounds"></div>'
+        }
+    };
+
+    const mapData = {
+        'al-shifa': {
+            title: "Al-Shifa Hospital Area",
+            location: "Gaza City",
+            description: "The vicinity of Gaza's largest hospital complex was a long-established hub for local and international journalists due to its relative safety and access to power. The media tent struck on August 10 was a well-known fixture.",
+            journalists: [1, 2, 3, 4]
+        },
+        'nasser': {
+            title: "Nasser Hospital",
+            location: "Khan Younis",
+            description: "As the conflict intensified in the south, the grounds of Nasser Hospital became a vital workspace for journalists covering the humanitarian crisis. The August 25 attack was described by survivors as a 'double-tap' strike.",
+            journalists: [5, 6, 7, 8, 9]
+        },
+        'jabalia': {
+            title: "Jabalia Refugee Camp",
+            location: "Northern Gaza",
+            description: "One of the most densely populated areas, Jabalia was a focal point of intense Israeli bombardment. Several journalists, including Ibrahim Zaher and Mohammed Noufal who were killed at al-Shifa, called this camp home and dedicated their careers to reporting from it.",
+            journalists: [3, 4]
+        }
+    };
+
+    // --- CHART.JS VISUALIZATION ---
+    const ctx = document.getElementById('journalistsChart');
+    if (ctx) {
+        const data = {
+            labels: ['Gaza Conflict (2023-Present)', 'World War II (1939-1945)', 'Vietnam War (1955-1975)', 'Iraq War (2003-2011)'],
+            datasets: [{
+                label: 'Journalists Killed',
+                data: [273, 69, 63, 150],
+                backgroundColor: 'rgba(153, 27, 27, 0.7)',
+                borderColor: 'rgba(153, 27, 27, 1)',
+                borderWidth: 1,
+                indexAxis: 'y',
+            }]
+        };
+
+        const journalistsChart = new Chart(ctx, {
+            type: 'bar',
+            data: data,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', titleColor: '#333', bodyColor: '#333', borderColor: '#ddd', borderWidth: 1 } },
+                scales: {
+                    x: { beginAtZero: true, grid: { color: '#e2e8f0' }, ticks: { color: '#64748b' } },
+                    y: { grid: { display: false }, ticks: { color: '#334155', font: { size: 14, family: "'Inter', sans-serif" } } }
+                }
+            }
+        });
+    }
+
+    // --- ANIMATED COUNTERS ---
+    const counters = document.querySelectorAll('.stat-number');
+    const animateCounter = (el) => {
+        const dataTarget = el.getAttribute('data-target');
+        if (dataTarget === null) return; 
+
+        const target = +dataTarget;
+        const suffix = el.getAttribute('data-suffix') || '';
+        const duration = 1500;
+        const stepTime = 20;
+        const steps = duration / stepTime;
+        const increment = target / steps;
+        let current = 0;
+
+        const timer = setInterval(() => {
+            current += increment;
+            if (current >= target) {
+                clearInterval(timer);
+                el.innerText = target + suffix;
+            } else {
+                el.innerText = Math.ceil(current) + suffix;
+            }
+        }, stepTime);
+    };
+    
+    // --- SCROLL-BASED ANIMATIONS ---
+    const sectionObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                 if (entry.target.classList.contains('fade-in-section')) {
+                    if (entry.target.querySelector('.stat-number')) {
+                        entry.target.querySelectorAll('.stat-number').forEach(counter => {
+                            animateCounter(counter);
+                        });
+                    }
+                    observer.unobserve(entry.target);
+                }
+            }
+        });
+    }, { threshold: 0.2 });
+    document.querySelectorAll('.fade-in-section').forEach(section => {
+        sectionObserver.observe(section);
+    });
+
+    const timelineObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const items = entry.target.querySelectorAll('.hist-timeline-item');
+                items.forEach((item, index) => {
+                    setTimeout(() => {
+                       item.classList.add('is-visible');
+                    }, index * 250);
+                });
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.2 });
+    document.querySelectorAll('.hist-timeline').forEach(timeline => {
+        timelineObserver.observe(timeline);
+    });
+
+    const dayInLifeObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if(entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+            } else {
+                entry.target.classList.remove('is-visible');
+            }
+        });
+    }, { threshold: 0.5 });
+    document.querySelectorAll('.day-in-life-step').forEach(step => {
+        dayInLifeObserver.observe(step);
+    });
+
+
+    // --- INFORMATION VACUUM INTERACTIVITY ---
+    const vacuumSteps = document.querySelectorAll('.vacuum-step');
+    const overlayNorth = document.getElementById('overlay-north');
+    const overlaySouth = document.getElementById('overlay-south');
+
+    const vacuumObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const region = entry.target.getAttribute('data-region');
+                if(overlayNorth) overlayNorth.style.opacity = (region === 'north' || region === 'south') ? '1' : '0';
+                if(overlaySouth) overlaySouth.style.opacity = (region === 'south') ? '1' : '0';
+            }
+        });
+    }, { threshold: 0.8 });
+
+    if(vacuumSteps.length > 0) {
+        vacuumSteps.forEach(step => vacuumObserver.observe(step));
+    }
+
+
+    // --- MAP INTERACTIVITY ---
+    const mapDetails = document.getElementById('map-details');
+    const mapPins = document.querySelectorAll('.map-pin');
+
+    function updateMapDetails(pinId) {
+        const locationKey = pinId.replace('pin-', '');
+        const data = mapData[locationKey];
+        if (!data || !mapDetails) return;
+
+        let journalistLinksHTML = data.journalists.map(id => {
+            const journalist = journalistsData.find(j => j.id === id);
+            return `<li class="map-journalist-link" data-journalist-id="${id}">${journalist.name}</li>`;
+        }).join('');
+
+        mapDetails.innerHTML = `
+            <h3 class="text-2xl font-bold font-serif text-gray-800 mb-1">${data.title}</h3>
+            <p class="text-sm text-slate-500 mb-4">${data.location}</p>
+            <p class="text-slate-600 mb-4">${data.description}</p>
+            <h4 class="font-bold text-slate-700 mb-2">Journalists Killed in this Area:</h4>
+            <ul class="list-disc list-inside text-slate-600">
+                ${journalistLinksHTML}
+            </ul>
+        `;
+
+        mapPins.forEach(pin => pin.classList.remove('active'));
+        document.getElementById(pinId).classList.add('active');
+
+        document.querySelectorAll('.map-journalist-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                const journalistId = parseInt(e.target.getAttribute('data-journalist-id'));
+                const journalist = journalistsData.find(j => j.id === journalistId);
+                if (journalist) {
+                    openModal(journalist);
+                }
+            });
+        });
+    }
+
+    if(mapPins.length > 0) {
+        mapPins.forEach(pin => {
+            pin.addEventListener('click', () => updateMapDetails(pin.id));
+        });
+    }
+
+
+    // --- TIMELINE INTERACTIVITY ---
+    const timelineDetails = document.getElementById('timeline-details');
+    const timelineItems = document.querySelectorAll('.timeline-item');
+    
+    function updateTimeline(eventId) {
+        const data = timelineData[eventId];
+        if(!timelineDetails) return;
+        timelineDetails.innerHTML = `
+            <h3 class="text-2xl font-bold font-serif text-gray-800 mb-3">${data.title}</h3>
+            <p class="text-slate-600 mb-4">${data.description}</p>
+            <blockquote class="border-l-4 border-[#991b1b] pl-4 italic text-slate-500 mb-4">
+                ${data.quote}
+            </blockquote>
+            ${data.mediaPlaceholder}
+        `;
+        timelineItems.forEach(item => item.classList.remove('active'));
+        document.getElementById(`timeline-item-${eventId}`).classList.add('active');
+    }
+    
+    if(timelineItems.length > 0) {
+        timelineItems.forEach((item, index) => {
+            item.addEventListener('click', () => updateTimeline(index + 1));
+        });
+    }
+
+
+    // --- MEMORIAL WALL & MODAL ---
+    const memorialGrid = document.getElementById('memorial-grid');
+    const modal = document.getElementById('modal');
+    const modalContent = document.getElementById('modal-content');
+    const modalBody = document.getElementById('modal-body');
+    const closeModalBtn = document.getElementById('modal-close-btn');
+    const filterBtns = document.querySelectorAll('.filter-btn');
+
+    function createMemorialCard(journalist) {
+        const card = document.createElement('div');
+        card.className = 'memorial-card bg-white rounded-lg shadow-md overflow-hidden cursor-pointer';
+        card.setAttribute('data-event-id', journalist.eventId);
+        card.innerHTML = `
+            <div class="aspect-square bg-slate-200 overflow-hidden">
+                <img src="${journalist.image}" alt="Portrait of ${journalist.name}" class="w-full h-full object-cover grayscale transition-transform duration-300 transform hover:scale-110">
+            </div>
+            <div class="p-4 text-center">
+                <h4 class="font-bold text-gray-800">${journalist.name}</h4>
+                <p class="text-sm text-slate-500">${journalist.role}</p>
+            </div>
+        `;
+        card.addEventListener('click', () => openModal(journalist));
+        if(memorialGrid) memorialGrid.appendChild(card);
+    }
+    
+    function filterMemorial(filter) {
+        const cards = document.querySelectorAll('.memorial-card');
+        cards.forEach(card => {
+            if (filter === 'all' || card.getAttribute('data-event-id') === filter) {
+                card.classList.remove('hidden');
+            } else {
+                card.classList.add('hidden');
+            }
+        });
+    }
+
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            filterBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filterMemorial(btn.getAttribute('data-filter'));
+        });
+    });
+    
+    function openModal(journalist) {
+        let quoteHTML = '';
+        if (journalist.quote) {
+            quoteHTML = `
+            <blockquote class="border-l-4 border-[#991b1b] pl-4 italic text-slate-500 my-4 text-left">
+                "${journalist.quote}"
+            </blockquote>
+            `;
+        }
+
+        modalBody.innerHTML = `
+            <div class="text-center mb-4">
+                <div class="w-32 h-32 mx-auto rounded-full overflow-hidden bg-slate-200 mb-4 border-4 border-white shadow-lg">
+                    <img src="${journalist.image}" alt="Portrait of ${journalist.name}" class="w-full h-full object-cover grayscale-0">
+                </div>
+                <h3 class="text-3xl font-bold font-serif text-gray-800">${journalist.name}, ${journalist.age}</h3>
+                <p class="text-md text-slate-500">${journalist.role}</p>
+            </div>
+            ${quoteHTML}
+            <div class="text-left">
+                <h4 class="font-bold text-slate-700 mt-6 mb-2">Final Assignment:</h4>
+                <p class="text-slate-600 mb-4">${journalist.last_work}</p>
+                <h4 class="font-bold text-slate-700 mt-6 mb-2">Their Story:</h4>
+                <p class="text-slate-600 leading-relaxed">${journalist.story}</p>
+            </div>
+            <blockquote>${journalist.quote || "A voice silenced, a story untold."}</blockquote>
+        `;
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            modalContent.classList.remove('scale-95');
+        }, 10);
+    }
+
+    function closeModal() {
+        modal.classList.add('opacity-0');
+        modalContent.classList.add('scale-95');
+        setTimeout(() => modal.classList.add('hidden'), 300);
+    }
+
+
+
+    closeModalBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    
+    // --- AUDIO PLAYER SIMULATION ---
+    document.querySelectorAll('.audio-player-controls').forEach(player => {
+        const btn = player.querySelector('.play-pause-btn');
+        const progressBar = player.querySelector('.progress-bar');
+        const timeDisplay = player.querySelector('.time-display');
+        let isPlaying = false;
+        let interval;
+        let currentTime = 0;
+        const totalTime = parseInt(timeDisplay.textContent.split('/ ')[1].split(':')[0]) * 60 + parseInt(timeDisplay.textContent.split('/ ')[1].split(':')[1]);
+
+        btn.addEventListener('click', () => {
+            if (isPlaying) {
+                clearInterval(interval);
+                btn.innerHTML = '▶';
+                isPlaying = false;
+            } else {
+                btn.innerHTML = '❚❚';
+                isPlaying = true;
+                interval = setInterval(() => {
+                    currentTime++;
+                    if (currentTime >= totalTime) {
+                        clearInterval(interval);
+                        btn.innerHTML = '▶';
+                        progressBar.style.width = '0%';
+                        currentTime = 0;
+                        timeDisplay.textContent = `0:00 / ${timeDisplay.textContent.split('/ ')[1]}`;
+                        isPlaying = false;
+                        return;
+                    }
+                    const progress = (currentTime / totalTime) * 100;
+                    progressBar.style.width = `${progress}%`;
+                    const minutes = Math.floor(currentTime / 60).toString();
+                    const seconds = (currentTime % 60).toString().padStart(2, '0');
+                    timeDisplay.textContent = `${minutes}:${seconds} / ${timeDisplay.textContent.split('/ ')[1]}`;
+                }, 1000);
+            }
+        });
+    });
+
+
+    // --- INITIALIZATION ---
+    journalistsData.forEach(createMemorialCard);
+    
+    if(timelineItems.length > 0) {
+      updateTimeline(1);
+    }
+    
+    if(mapPins.length > 0) {
+        updateMapDetails('pin-al-shifa');
+    }
+
+});
+</script>
+</body>
+</html>
+
